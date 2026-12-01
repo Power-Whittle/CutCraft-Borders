@@ -6,12 +6,12 @@
 //! cutcraft-borders styles                            the styles, one "id<TAB>name" a line
 //! ```
 //!
-//! The key comes in the `CUTCRAFT_GOOGLE_API_KEY` environment variable, never on the command
+//! The key comes in the `POWERWHITTLE_GOOGLE_API_KEY` environment variable, never on the command
 //! line (where other programs could read it). What went wrong goes to standard error, in
 //! words for the person, and the program ends with a failure.
 
 use cutcraft_borders::{
-    DEPTH_PROMPT, KEY_VARIABLE, RATIOS, STYLES, ask, mime_of, picture_prompt, request,
+    DEPTH_PROMPT, KEY_VARIABLE, RATIOS, STYLES, ask, env_variable, mime_of, picture_prompt, request,
 };
 use std::process::ExitCode;
 
@@ -58,10 +58,7 @@ fn main() -> ExitCode {
 
 /// The person's key, from the environment.
 fn key() -> Result<String, String> {
-    std::env::var(KEY_VARIABLE)
-        .ok()
-        .map(|k| k.trim().to_owned())
-        .filter(|k| !k.is_empty())
+    env_variable(KEY_VARIABLE)
         .ok_or_else(|| "No Google key was given: add yours in the form's Google key box".into())
 }
 

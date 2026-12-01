@@ -27,8 +27,10 @@ cutcraft-borders depth PICTURE RATIO OUT           that picture's depth map (whi
 cutcraft-borders styles                            the styles, one "id<TAB>name" a line
 ```
 
-The key comes in the `CUTCRAFT_GOOGLE_API_KEY` environment variable. `CUTCRAFT_GOOGLE_IMAGE_MODEL`
-picks another image model.
+The key comes in the `POWERWHITTLE_GOOGLE_API_KEY` environment variable.
+`POWERWHITTLE_GOOGLE_IMAGE_MODEL` picks another image model. Both are still read under their
+names from when PowerWhittle was called CutCraft (`CUTCRAFT_GOOGLE_API_KEY`,
+`CUTCRAFT_GOOGLE_IMAGE_MODEL`).
 
 ## Licence
 
