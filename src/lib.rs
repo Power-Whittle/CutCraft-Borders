@@ -1,8 +1,8 @@
-//! What the Borders add-on asks Google's image model, and how it reads the answer. Cut
-//! Craft runs the program (`main.rs`) behind its Generate Border form: first for a picture of
+//! What the Borders add-on asks Google's image model, and how it reads the answer. PowerWhittle
+//! runs the program (`main.rs`) behind its Generate Border form: first for a picture of
 //! one repeat of a moulding in the chosen style, then for that very picture's depth map, so
 //! the depth and the picture are the same design. The person's own Google key comes in the
-//! `CUTCRAFT_GOOGLE_API_KEY` environment variable; it is never written anywhere.
+//! `POWERWHITTLE_GOOGLE_API_KEY` environment variable; it is never written anywhere.
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -10,10 +10,30 @@ use serde_json::{Value, json};
 use std::time::Duration;
 
 /// The environment variable the key comes in.
-pub const KEY_VARIABLE: &str = "CUTCRAFT_GOOGLE_API_KEY";
+pub const KEY_VARIABLE: &str = "POWERWHITTLE_GOOGLE_API_KEY";
 /// The environment variable that may name another image model (for when Google renames
 /// theirs before this add-on is updated).
-pub const MODEL_VARIABLE: &str = "CUTCRAFT_GOOGLE_IMAGE_MODEL";
+pub const MODEL_VARIABLE: &str = "POWERWHITTLE_GOOGLE_IMAGE_MODEL";
+/// The prefix these variables had when PowerWhittle was called CutCraft; still read.
+pub const OLD_PREFIX: &str = "CUTCRAFT_";
+
+/// The variable `name` (a `POWERWHITTLE_` name) as `get` finds it, trimmed, under its own
+/// name or, failing that, its name from before the rename; unset or blank is `None`.
+pub fn variable(name: &str, get: impl Fn(&str) -> Option<String>) -> Option<String> {
+    let old = name
+        .strip_prefix("POWERWHITTLE_")
+        .map(|rest| format!("{OLD_PREFIX}{rest}"));
+    std::iter::once(name.to_owned())
+        .chain(old)
+        .filter_map(|n| get(&n))
+        .map(|v| v.trim().to_owned())
+        .find(|v| !v.is_empty())
+}
+
+/// [`variable`] from this program's environment.
+pub fn env_variable(name: &str) -> Option<String> {
+    variable(name, |n| std::env::var(n).ok())
+}
 /// The image model asked, unless [`MODEL_VARIABLE`] names another.
 pub const MODEL: &str = "gemini-3.1-flash-image";
 
@@ -212,10 +232,7 @@ pub fn refused(code: u16, said: Option<&str>) -> String {
 
 /// The image model to ask.
 pub fn model() -> String {
-    std::env::var(MODEL_VARIABLE)
-        .ok()
-        .filter(|m| !m.trim().is_empty())
-        .unwrap_or_else(|| MODEL.to_owned())
+    env_variable(MODEL_VARIABLE).unwrap_or_else(|| MODEL.to_owned())
 }
 
 /// Asks the model `body`, with the key `key` (sent in a header, never in the address, so it
@@ -297,6 +314,44 @@ pub fn mime_of(bytes: &[u8]) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn lookup(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
+        let pairs: Vec<(String, String)> = pairs
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+            .collect();
+        move |name| {
+            pairs
+                .iter()
+                .find(|(k, _)| k == name)
+                .map(|(_, v)| v.clone())
+        }
+    }
+
+    #[test]
+    fn the_key_is_read_under_its_new_name_first() {
+        let get = lookup(&[
+            ("POWERWHITTLE_GOOGLE_API_KEY", " new "),
+            ("CUTCRAFT_GOOGLE_API_KEY", "old"),
+        ]);
+        assert_eq!(variable(KEY_VARIABLE, get).as_deref(), Some("new"));
+    }
+
+    #[test]
+    fn the_name_from_before_the_rename_still_works() {
+        let get = lookup(&[("CUTCRAFT_GOOGLE_IMAGE_MODEL", "other-model")]);
+        assert_eq!(
+            variable(MODEL_VARIABLE, get).as_deref(),
+            Some("other-model")
+        );
+    }
+
+    #[test]
+    fn blank_or_unset_is_none() {
+        let get = lookup(&[("POWERWHITTLE_GOOGLE_API_KEY", "  ")]);
+        assert_eq!(variable(KEY_VARIABLE, get), None);
+        assert_eq!(variable(KEY_VARIABLE, lookup(&[])), None);
+    }
 
     #[test]
     fn every_style_has_its_own_description_and_details_are_added() {
